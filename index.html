@@ -710,11 +710,41 @@
       setStatus('기본 샘플 데이터로 초기화했습니다.');
     });
 
-    renderHeader();
-    renderFixedGrid();
-    renderStats();
-    renderHistory();
-    renderGeneratedGames([pickSingleGame()]);
+   async function loadRemoteDrawsCsv() {
+      try {
+        const res = await fetch(`./draws.csv?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const text = await res.text();
+        const lines = text.split(/\r?\n/);
+        const parsedList = [];
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.toLowerCase().startsWith('round')) continue;
+          const item = parseDrawLine(trimmed);
+          if (item) parsedList.push(item);
+        }
+        return parsedList.length > 0 ? parsedList : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function initApp() {
+      const remoteDraws = await loadRemoteDrawsCsv();
+      if (remoteDraws) {
+        draws = [...remoteDraws];
+        saveDraws();
+      }
+
+      renderHeader();
+      renderFixedGrid();
+      renderStats();
+      renderHistory();
+      renderGeneratedGames([pickSingleGame()]);
+    }
+
+    initApp();
   </script>
 </body>
 </html>
