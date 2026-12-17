@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>로또 6/45 추첨 &amp; 통계 시뮬레이터</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .lotto-ball {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      box-shadow: inset -2px -3px 6px rgba(0, 0, 0, 0.22), inset 2px 3px 6px rgba(255, 255, 255, 0.45), 0 3px 8px rgba(15, 23, 42, 0.14);
+      position: relative;
+      user-select: none;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .lotto-ball::after {
+      content: '';
+      position: absolute;
+      top: 14%;
+      left: 20%;
+      width: 28%;
+      height: 18%;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.45);
+      transform: rotate(-25deg);
+    }
+
+    .ball-lg { width: 46px; height: 46px; font-size: 1.05rem; }
+    .ball-md { width: 36px; height: 36px; font-size: 0.875rem; }
+    .ball-sm { width: 28px; height: 28px; font-size: 0.75rem; }
+
+    .ball-yellow { background: radial-gradient(circle at 30% 30%, #fde047, #eab308 70%, #ca8a04); }
+    .ball-blue   { background: radial-gradient(circle at 30% 30%, #60a5fa, #2563eb 70%, #1d4ed8); }
+    .ball-red    { background: radial-gradient(circle at 30% 30%, #f87171, #dc2626 70%, #b91c1c); }
+    .ball-gray   { background: radial-gradient(circle at 30% 30%, #94a3b8, #475569 70%, #334155); }
+    .ball-green  { background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a 70%, #15803d); }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.45) translateY(8px); }
+      70% { transform: scale(1.08) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+          <span>로또 6/45 추첨 &amp; 통계</span>
+          <span class="text-[11px] font-semibold bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full">SIMULATOR</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5" id="headerSummary">누적 데이터 로딩 중...</p>
+      </div>
+      <button
+        type="button"
+        id="resetDataBtn"
+        class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shrink-0"
+      >
+        기본 데이터 초기화
+      </button>
+    </div>
+
+    <nav class="max-w-4xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-slate-800/80" aria-label="메인 메뉴">
+      <button type="button" data-tab="draw" class="tab-btn px-4 py-2.5 text-sm font-bold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap cursor-pointer">
+        번호 추첨
+      </button>
+      <button type="button" data-tab="stats" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
+        역대 통계 &amp; TOP 6
+      </button>
+      <button type="button" data-tab="history" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer">
+        회차 조회 &amp; 추가
+      </button>
+    </nav>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+    <!-- TAB 1: 번호 추첨 -->
+    <section id="tab-draw" class="tab-panel space-y-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">추천 번호 생성기</h2>
+            <p class="text-xs text-slate-500">완전 랜덤 또는 역대 최다 출현 TOP 6 가중치 추첨을 선택하세요.</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+            <button type="button" data-mode="random" class="mode-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer">
+              완전 랜덤
+            </button>
+            <button type="button" data-mode="top6" class="mode-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">
+              TOP 6 가중
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <div class="flex items-center justify-between text-xs text-slate-600 mb-2">
+            <span>고정수 선택 (최대 5개)</span>
+            <button type="button" id="clearFixedBtn" class="text-blue-600 hover:underline font-medium cursor-pointer">고정수 초기화</button>
+          </div>
+          <div id="fixedBallGrid" class="grid grid-cols-9 sm:grid-cols-15 gap-1.5"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            id="generateBtn"
+            class="flex-1 min-w-[160px] py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition cursor-pointer"
+          >
+            번호 1게임 추첨
+          </button>
+          <button
+            type="button"
+            id="generate5Btn"
+            class="py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.99] text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer"
+          >
+            5게임 한 번에
+          </button>
+        </div>
+      </div>
+
+      <div id="generatedResults" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 2: 역대 통계 & TOP 6 -->
+    <section id="tab-stats" class="tab-panel hidden space-y-5">
+      <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-5 shadow-md">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">MOST DRAWN NUMBERS</span>
+            <h2 class="text-lg font-extrabold mt-0.5">제일 많이 나온 번호 TOP 6</h2>
+          </div>
+          <span id="statsSampleCount" class="text-xs text-slate-300 bg-white/10 px-2.5 py-1 rounded-full"></span>
+        </div>
+        <div id="top6Cards" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-900">1번 ~ 45번 출현 빈도</h3>
+          <span class="text-xs text-slate-500">주 번호 기준 집계</span>
+        </div>
+        <div id="frequencyList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 회차 조회 & 추가 -->
+    <section id="tab-history" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+        <h2 class="text-base font-bold text-slate-900">회차 번호 검색</h2>
+        <div class="flex gap-2">
+          <input
+            type="number"
+            id="searchRoundInput"
+            placeholder="회차 입력 (예: 1140)"
+            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+          />
+          <button
+            type="button"
+            id="searchRoundBtn"
+            class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold hover:bg-slate-800 cursor-pointer"
+          >
+            검색
+          </button>
+          <button
+            type="button"
+            id="resetSearchBtn"
+            class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200 cursor-pointer"
+          >
+            전체
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+        <h3 class="text-base font-bold text-slate-900">당첨 회차 직접 추가</h3>
+        <p class="text-xs text-slate-500">형식: 회차,번호1,번호2,번호3,번호4,번호5,번호6,보너스 (예: 1141,3,11,19,27,34,42,8)</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            id="manualDrawInput"
+            placeholder="1141,3,11,19,27,34,42,8"
+            class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+          />
+          <button
+            type="button"
+            id="addManualDrawBtn"
+            class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 cursor-pointer"
+          >
+            추가하기
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <label class="text-xs font-semibold text-slate-700">CSV 일괄 가져오기 (회차,n1..n6,보너스)</label>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" class="text-xs text-slate-600" />
+        </div>
+        <p id="statusMessage" class="text-xs font-medium text-emerald-700 min-h-[1rem]"></p>
+      </div>
+
+      <div id="drawHistoryList" class="space-y-2.5"></div>
+      <div id="drawHistoryPager" class="pt-2 flex flex-wrap items-center justify-center gap-1.5"></div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'lotto_645_draws_v1';
+    const HISTORY_PAGE_SIZE = 10;
+    const PAGE_JUMP_STEP = 10;
+    const INITIAL_VISIBLE_PAGES = 11;
+
+    const DEFAULT_DRAWS = [
+      { round: 1140, numbers: [7, 13, 18, 26, 33, 41], bonus: 9 },
+      { round: 1139, numbers: [3, 12, 19, 24, 38, 44], bonus: 15 },
+      { round: 1138, numbers: [7, 14, 21, 29, 33, 42], bonus: 5 },
+      { round: 1137, numbers: [2, 13, 22, 26, 35, 45], bonus: 18 },
+      { round: 1136, numbers: [7, 11, 18, 27, 33, 40], bonus: 23 },
+      { round: 1135, numbers: [5, 13, 20, 26, 31, 41], bonus: 12 },
+      { round: 1134, numbers: [7, 16, 18, 28, 33, 39], bonus: 44 },
+      { round: 1133, numbers: [1, 13, 24, 26, 33, 42], bonus: 17 },
+      { round: 1132, numbers: [7, 10, 18, 25, 36, 41], bonus: 8 },
+      { round: 1131, numbers: [6, 13, 19, 26, 33, 43], bonus: 21 }
+    ];
+
+    let draws = loadDraws();
+    let currentMode = 'random';
+    let fixedNumbers = [];
+    let filteredRound = null;
+    let historyPage = 1;
+    let lastHistoryFilterKey = null;
+
+    function loadDraws() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [...DEFAULT_DRAWS];
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {
+        console.error(e);
+      }
+      return [...DEFAULT_DRAWS];
+    }
+
+    function saveDraws() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(draws));
+    }
+
+    function getBallColorClass(num) {
+      if (num <= 10) return 'ball-yellow';
+      if (num <= 20) return 'ball-blue';
+      if (num <= 30) return 'ball-red';
+      if (num <= 40) return 'ball-gray';
+      return 'ball-green';
+    }
+
+    function createBallElement(num, sizeClass = 'ball-md', extraClass = '') {
+      const span = document.createElement('span');
+      span.className = `lotto-ball ${sizeClass} ${getBallColorClass(num)} ${extraClass}`.trim();
+      span.textContent = num;
+      return span;
+    }
+
+    function getFrequencyMap() {
+      const counts = {};
+      for (let i = 1; i <= 45; i++) counts[i] = 0;
+      for (const d of draws) {
+        for (const n of d.numbers) {
+          if (n >= 1 && n <= 45) counts[n] += 1;
+        }
+      }
+      return counts;
+    }
+
+    function getTop6Numbers() {
+      const counts = getFrequencyMap();
+      return Object.entries(counts)
+        .map(([num, count]) => ({ num: Number(num), count }))
+        .sort((a, b) => b.count - a.count || a.num - b.num)
+        .slice(0, 6);
+    }
+
+    function pickSingleGame() {
+      const chosen = new Set(fixedNumbers);
+      const counts = getFrequencyMap();
+      const top6Set = new Set(getTop6Numbers().map((item) => item.num));
+
+      const pool = [];
+      for (let n = 1; n <= 45; n++) {
+        if (chosen.has(n)) continue;
+        let weight = 1;
+        if (currentMode === 'top6') {
+          weight = top6Set.has(n) ? 4 + counts[n] : 1;
+        }
+        for (let w = 0; w < weight; w++) pool.push(n);
+      }
+
+      while (chosen.size < 6 && pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        const picked = pool[idx];
+        chosen.add(picked);
+        for (let i = pool.length - 1; i >= 0; i--) {
+          if (pool[i] === picked) pool.splice(i, 1);
+        }
+      }
+
+      while (chosen.size < 6) {
+        const fallback = Math.floor(Math.random() * 45) + 1;
+        chosen.add(fallback);
+      }
+
+      return Array.from(chosen).sort((a, b) => a - b);
+    }
+
+    function renderHeader() {
+      const sorted = [...draws].sort((a, b) => b.round - a.round);
+      const latestRound = sorted.length > 0 ? sorted[0].round : '-';
+      document.getElementById('headerSummary').textContent =
+        `등록 회차: ${draws.length}회 · 최근 회차: ${latestRound}회 · 페이지당 ${HISTORY_PAGE_SIZE}회차`;
+    }
+
+    function renderFixedGrid() {
+      const grid = document.getElementById('fixedBallGrid');
+      grid.innerHTML = '';
+      for (let n = 1; n <= 45; n++) {
+        const selected = fixedNumbers.includes(n);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = n;
+        btn.className = selected
+          ? 'h-9 rounded-lg text-xs font-extrabold bg-slate-900 text-amber-300 ring-2 ring-amber-400 cursor-pointer'
+          : 'h-9 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+        btn.addEventListener('click', () => {
+          if (selected) {
+            fixedNumbers = fixedNumbers.filter((x) => x !== n);
+          } else {
+            if (fixedNumbers.length >= 5) {
+              setStatus('고정수는 최대 5개까지만 선택할 수 있습니다.');
+              return;
+            }
+            fixedNumbers.push(n);
+            fixedNumbers.sort((a, b) => a - b);
+          }
+          renderFixedGrid();
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    function renderGeneratedGames(games) {
+      const container = document.getElementById('generatedResults');
+      container.innerHTML = '';
+      games.forEach((nums, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex items-center justify-between gap-3 animate-pop';
+        card.style.animationDelay = `${idx * 60}ms`;
+
+        const label = document.createElement('span');
+        label.className = 'text-xs font-bold text-slate-500 w-14 shrink-0';
+        label.textContent = `게임 ${idx + 1}`;
+
+        const ballsWrap = document.createElement('div');
+        ballsWrap.className = 'flex flex-wrap items-center gap-2 justify-end';
+        nums.forEach((n) => ballsWrap.appendChild(createBallElement(n, 'ball-md')));
+
+        card.appendChild(label);
+        card.appendChild(ballsWrap);
+        container.appendChild(card);
+      });
+    }
+
+    function renderStats() {
+      const top6 = getTop6Numbers();
+      const counts = getFrequencyMap();
+      const maxCount = Math.max(1, ...Object.values(counts));
+
+      document.getElementById('statsSampleCount').textContent = `총 ${draws.length}회차 기준`;
+
+      const top6Cards = document.getElementById('top6Cards');
+      top6Cards.innerHTML = '';
+      top6.forEach((item, index) => {
+        const box = document.createElement('div');
+        box.className = 'bg-white/10 backdrop-blur-xs rounded-xl p-3.5 flex items-center gap-3 border border-white/10';
+
+        const rankBadge = document.createElement('span');
+        rankBadge.className = 'text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0';
+        rankBadge.textContent = `${index + 1}위`;
+
+        const ball = createBallElement(item.num, 'ball-lg', 'shrink-0');
+
+        const info = document.createElement('div');
+        info.innerHTML = `<div class="text-sm font-bold text-white">${item.num}번</div><div class="text-xs text-slate-300">${item.count}회 출현</div>`;
+
+        box.appendChild(rankBadge);
+        box.appendChild(ball);
+        box.appendChild(info);
+        top6Cards.appendChild(box);
+      });
+
+      const top6Set = new Set(top6.map((x) => x.num));
+      const freqList = document.getElementById('frequencyList');
+      freqList.innerHTML = '';
+
+      for (let n = 1; n <= 45; n++) {
+        const c = counts[n];
+        const pct = Math.round((c / maxCount) * 100);
+        const isTop = top6Set.has(n);
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-3';
+
+        const ball = createBallElement(n, 'ball-sm', 'shrink-0');
+        const barTrack = document.createElement('div');
+        barTrack.className = 'flex-1 h-4 bg-slate-100 rounded-full overflow-hidden';
+
+        const barFill = document.createElement('div');
+        barFill.className = isTop ? 'h-full bg-amber-400 rounded-full' : 'h-full bg-slate-700 rounded-full';
+        barFill.style.width = `${pct}%`;
+        barTrack.appendChild(barFill);
+
+        const countText = document.createElement('span');
+        countText.className = 'text-xs font-bold text-slate-700 w-12 text-right shrink-0';
+        countText.textContent = `${c}회`;
+
+        row.appendChild(ball);
+        row.appendChild(barTrack);
+        row.appendChild(countText);
+        freqList.appendChild(row);
+      }
+    }
+
+    function goToHistoryPage(page) {
+      historyPage = page;
+      renderHistory();
+      const list = document.getElementById('drawHistoryList');
+      if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('drawHistoryList');
+      const pager = document.getElementById('drawHistoryPager');
+      list.innerHTML = '';
+      if (pager) pager.innerHTML = '';
+
+      const sorted = [...draws]
+        .sort((a, b) => b.round - a.round)
+        .filter((d) => (filteredRound === null ? true : d.round === filteredRound));
+
+      const filterKey = String(filteredRound ?? 'ALL');
+      if (lastHistoryFilterKey !== filterKey) {
+        historyPage = 1;
+        lastHistoryFilterKey = filterKey;
+      }
+
+      if (sorted.length === 0) {
+        list.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border border-slate-200">일치하는 회차 데이터가 없습니다.</div>';
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(sorted.length / HISTORY_PAGE_SIZE));
+      if (historyPage > totalPages) historyPage = totalPages;
+      if (historyPage < 1) historyPage = 1;
+
+      const startIdx = (historyPage - 1) * HISTORY_PAGE_SIZE;
+      const pageItems = sorted.slice(startIdx, startIdx + HISTORY_PAGE_SIZE);
+
+      pageItems.forEach((d) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3';
+
+        const title = document.createElement('div');
+        title.className = 'text-sm font-extrabold text-slate-900';
+        title.textContent = `제 ${d.round}회`;
+
+        const balls = document.createElement('div');
+        balls.className = 'flex flex-wrap items-center gap-1.5';
+        d.numbers.forEach((n) => balls.appendChild(createBallElement(n, 'ball-sm')));
+
+        const plus = document.createElement('span');
+        plus.className = 'text-xs font-bold text-slate-400 px-1';
+        plus.textContent = '+';
+
+        const bonusBall = createBallElement(d.bonus, 'ball-sm', 'ring-2 ring-amber-400');
+
+        balls.appendChild(plus);
+        balls.appendChild(bonusBall);
+
+        card.appendChild(title);
+        card.appendChild(balls);
+        list.appendChild(card);
+      });
+
+      if (!pager) return;
+
+      const info = document.createElement('span');
+      info.className = 'w-full text-center text-xs font-semibold text-slate-500 mb-1';
+      info.textContent = `${startIdx + 1}–${startIdx + pageItems.length} / 총 ${sorted.length}회차 (${historyPage} / ${totalPages}페이지 · 한 번에 ${PAGE_JUMP_STEP}페이지씩 이동)`;
+      pager.appendChild(info);
+
+      const addBtn = (label, targetPage, disabled, active) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.className = active
+          ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-amber-300 ring-2 ring-amber-400 cursor-pointer'
+          : disabled
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400 cursor-not-allowed'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 cursor-pointer';
+        btn.addEventListener('click', () => goToHistoryPage(targetPage));
+        pager.appendChild(btn);
+      };
+
+      // 이전: 10페이지씩 뒤로 이동
+      const prevTarget = Math.max(1, historyPage - PAGE_JUMP_STEP);
+      addBtn('이전', prevTarget, historyPage <= 1, false);
+
+      // 페이지 번호: 1~11 기본 노출(전체 페이지가 11보다 작으면 있는 만큼만 표시)
+      const visibleCount = Math.min(totalPages, INITIAL_VISIBLE_PAGES);
+      for (let p = 1; p <= visibleCount; p++) {
+        addBtn(String(p), p, false, p === historyPage);
+      }
+
+      // 다음: 10페이지씩 앞으로 이동 (1페이지 -> 11페이지, 11페이지 -> 21페이지)
+      const nextTarget = Math.min(totalPages, historyPage + PAGE_JUMP_STEP);
+      addBtn('다음', nextTarget, historyPage >= totalPages, false);
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('statusMessage');
+      el.textContent = msg;
+      el.className = isError
+        ? 'text-xs font-semibold text-rose-600 min-h-[1rem]'
+        : 'text-xs font-semibold text-emerald-700 min-h-[1rem]';
+    }
+
+    function parseDrawLine(line) {
+      const parts = line
+        .split(/[,\t\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(Number);
+
+      if (parts.length < 7 || parts.some((n) => !Number.isInteger(n))) return null;
+      const round = parts[0];
+      const mainNums = parts.slice(1, 7);
+      const bonus = parts.length >= 8 ? parts[7] : 1;
+
+      if (round <= 0) return null;
+      const uniqueMain = new Set(mainNums);
+      if (uniqueMain.size !== 6) return null;
+      if (mainNums.some((n) => n < 1 || n > 45)) return null;
+      if (bonus < 1 || bonus > 45) return null;
+
+      return {
+        round,
+        numbers: mainNums.sort((a, b) => a - b),
+        bonus
+      };
+    }
+
+    function upsertDraw(item) {
+      const idx = draws.findIndex((d) => d.round === item.round);
+      if (idx >= 0) draws[idx] = item;
+      else draws.push(item);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className = 'tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap cursor-pointer';
+        });
+        btn.className = 'tab-btn px-4 py-2.5 text-sm font-bold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap cursor-pointer';
+
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        if (target === 'stats') renderStats();
+        if (target === 'history') renderHistory();
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.className = 'mode-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+        btn.className = 'mode-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer';
+      });
+    });
+
+    document.getElementById('clearFixedBtn').addEventListener('click', () => {
+      fixedNumbers = [];
+      renderFixedGrid();
+    });
+
+    document.getElementById('generateBtn').addEventListener('click', () => {
+      renderGeneratedGames([pickSingleGame()]);
+    });
+
+    document.getElementById('generate5Btn').addEventListener('click', () => {
+      renderGeneratedGames([
+        pickSingleGame(),
+        pickSingleGame(),
+        pickSingleGame(),
+        pickSingleGame(),
+        pickSingleGame()
+      ]);
+    });
+
+    document.getElementById('searchRoundBtn').addEventListener('click', () => {
+      const val = Number(document.getElementById('searchRoundInput').value);
+      filteredRound = Number.isInteger(val) && val > 0 ? val : null;
+      renderHistory();
+    });
+
+    document.getElementById('resetSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchRoundInput').value = '';
+      filteredRound = null;
+      renderHistory();
+    });
+
+    document.getElementById('addManualDrawBtn').addEventListener('click', () => {
+      const raw = document.getElementById('manualDrawInput').value.trim();
+      const parsed = parseDrawLine(raw);
+      if (!parsed) {
+        setStatus('입력 형식을 확인해 주세요. (회차, 1~45 중복 없는 6개 번호, 보너스)', true);
+        return;
+      }
+      upsertDraw(parsed);
+      saveDraws();
+      renderHeader();
+      renderStats();
+      renderHistory();
+      document.getElementById('manualDrawInput').value = '';
+      setStatus(`${parsed.round}회 당첨 번호가 저장되었습니다.`);
+    });
+
+    document.getElementById('csvFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '').split(/\r?\n/);
+        let added = 0;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.toLowerCase().startsWith('round')) continue;
+          const item = parseDrawLine(trimmed);
+          if (item) {
+            upsertDraw(item);
+            added += 1;
+          }
+        }
+        if (added > 0) {
+          saveDraws();
+          renderHeader();
+          renderStats();
+          renderHistory();
+          setStatus(`CSV에서 ${added}개 회차를 반영했습니다.`);
+        } else {
+          setStatus('가져올 수 있는 유효한 회차 행이 없습니다.', true);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      draws = [...DEFAULT_DRAWS];
+      filteredRound = null;
+      saveDraws();
+      renderHeader();
+      renderStats();
+      renderHistory();
+      setStatus('기본 샘플 데이터로 초기화했습니다.');
+    });
+
+    renderHeader();
+    renderFixedGrid();
+    renderStats();
+    renderHistory();
+    renderGeneratedGames([pickSingleGame()]);
+  </script>
+</body>
+</html>
