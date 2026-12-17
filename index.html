@@ -536,14 +536,26 @@
       const prevTarget = Math.max(1, historyPage - PAGE_JUMP_STEP);
       addBtn('이전', prevTarget, historyPage <= 1, false);
 
-      // 페이지 번호: 1~11 기본 노출(전체 페이지가 11보다 작으면 있는 만큼만 표시)
-      const visibleCount = Math.min(totalPages, INITIAL_VISIBLE_PAGES);
-      for (let p = 1; p <= visibleCount; p++) {
+      // 1~11은 1부터 시작, 12부터는 12, 23, 34... 식으로 11개씩 블록 이동
+      let blockStart = 1;
+      if (historyPage > INITIAL_VISIBLE_PAGES) {
+        blockStart =
+          INITIAL_VISIBLE_PAGES +
+          1 +
+          Math.floor((historyPage - (INITIAL_VISIBLE_PAGES + 1)) / INITIAL_VISIBLE_PAGES) *
+            INITIAL_VISIBLE_PAGES;
+      }
+      const blockEnd = Math.min(totalPages, blockStart + INITIAL_VISIBLE_PAGES - 1);
+
+      for (let p = blockStart; p <= blockEnd; p++) {
         addBtn(String(p), p, false, p === historyPage);
       }
 
-      // 다음: 10페이지씩 앞으로 이동 (1페이지 -> 11페이지, 11페이지 -> 21페이지)
-      const nextTarget = Math.min(totalPages, historyPage + PAGE_JUMP_STEP);
+      // 다음: 1페이지에서는 12페이지로 이동, 그 이후엔 11페이지씩 점프
+      const nextTarget =
+        historyPage === 1
+          ? Math.min(totalPages, INITIAL_VISIBLE_PAGES + 1)
+          : Math.min(totalPages, historyPage + INITIAL_VISIBLE_PAGES);
       addBtn('다음', nextTarget, historyPage >= totalPages, false);
     }
 
